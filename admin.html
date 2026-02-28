@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Admin Panel</title>
+<style>
+body{font-family:Arial;background:#f4f6f9;margin:0}
+.container{max-width:900px;margin:30px auto;background:#fff;padding:25px;border-radius:10px}
+input,select{width:100%;padding:8px;margin:5px 0}
+button{padding:8px 15px;margin:5px;background:#2563eb;color:#fff;border:none;border-radius:5px;cursor:pointer}
+button:hover{background:#1e40af}
+.hidden{display:none}
+.questionBox{border:1px solid #ccc;padding:10px;margin:8px 0;border-radius:5px}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div id="loginSection">
+<h2>Admin Login</h2>
+<input type="password" id="adminPass" placeholder="Enter Password">
+<button onclick="login()">Login</button>
+</div>
+
+<div id="adminPanel" class="hidden">
+<h2>Admin Panel</h2>
+
+<input type="text" id="question" placeholder="Enter Question">
+<input type="text" id="opt1" placeholder="Option 1">
+<input type="text" id="opt2" placeholder="Option 2">
+<input type="text" id="opt3" placeholder="Option 3">
+<input type="text" id="opt4" placeholder="Option 4">
+
+<select id="correct">
+<option value="">Select Correct Option</option>
+<option value="0">Option 1</option>
+<option value="1">Option 2</option>
+<option value="2">Option 3</option>
+<option value="3">Option 4</option>
+</select>
+
+<button onclick="saveQuestion()">Save Question</button>
+
+<h3>All Questions</h3>
+<div id="questionList"></div>
+
+</div>
+</div>
+
+<script>
+
+const ADMIN_PASSWORD = "admin123";
+let questionBank = JSON.parse(localStorage.getItem("questions")) || [];
+let editIndex = -1;
+
+function login(){
+    if(document.getElementById("adminPass").value === ADMIN_PASSWORD){
+        document.getElementById("loginSection").classList.add("hidden");
+        document.getElementById("adminPanel").classList.remove("hidden");
+        displayQuestions();
+    } else {
+        alert("Wrong Password");
+    }
+}
+
+function saveQuestion(){
+    let q = document.getElementById("question").value;
+    let options = [
+        opt1.value,
+        opt2.value,
+        opt3.value,
+        opt4.value
+    ];
+    let correctIndex = document.getElementById("correct").value;
+
+    if(q && options.every(o=>o) && correctIndex !== ""){
+
+        let data = {
+            question:q,
+            options:options,
+            answer:options[correctIndex]
+        };
+
+        if(editIndex === -1){
+            questionBank.push(data);
+        } else {
+            questionBank[editIndex] = data;
+            editIndex = -1;
+        }
+
+        localStorage.setItem("questions", JSON.stringify(questionBank));
+        clearForm();
+        displayQuestions();
+    } else {
+        alert("Fill all fields");
+    }
+}
+
+function displayQuestions(){
+    let list = document.getElementById("questionList");
+    list.innerHTML = "";
+
+    questionBank.forEach((q,index)=>{
+        list.innerHTML += `
+        <div class="questionBox">
+            <strong>${q.question}</strong><br>
+            <button onclick="editQuestion(${index})">Edit</button>
+            <button onclick="deleteQuestion(${index})">Delete</button>
+        </div>`;
+    });
+}
+
+function editQuestion(index){
+    let q = questionBank[index];
+
+    question.value = q.question;
+    opt1.value = q.options[0];
+    opt2.value = q.options[1];
+    opt3.value = q.options[2];
+    opt4.value = q.options[3];
+    correct.value = q.options.indexOf(q.answer);
+
+    editIndex = index;
+}
+
+function deleteQuestion(index){
+    if(confirm("Delete this question?")){
+        questionBank.splice(index,1);
+        localStorage.setItem("questions", JSON.stringify(questionBank));
+        displayQuestions();
+    }
+}
+
+function clearForm(){
+    document.querySelectorAll("input").forEach(i=>i.value="");
+    correct.value="";
+}
+
+</script>
+</body>
+</html>

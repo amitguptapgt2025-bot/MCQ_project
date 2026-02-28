@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Student Exam</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{
+font-family:Arial;
+margin:0;
+background:#f9f8f9;
+background-image:url("logo.png"); /* Put your school logo file */
+background-repeat:no-repeat;
+background-position:center;
+background-size:300px;
+background-attachment:fixed;
+opacity:0.98;
+}
+
+.main{
+display:flex;
+}
+
+.sidebar{
+width:200px;
+background:#1e3a8a;
+color:white;
+padding:15px;
+height:100vh;
+overflow-y:auto;
+}
+
+.sidebar button{
+width:40px;
+margin:5px;
+padding:5px;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+.answered{background:#16a34a;color:white;}
+.notAnswered{background:#dc2626;color:white;}
+
+.content{
+flex:1;
+padding:25px;
+background:#24a5a5;
+margin:20px;
+border-radius:10px;
+}
+
+button{
+padding:8px 15px;
+margin:5px;
+background:#2563eb;
+color:white;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+#timer{
+color:red;
+font-weight:bold;
+text-align:right;
+}
+</style>
+</head>
+<body>
+
+<div class="main">
+
+<div class="sidebar">
+<h2>Questions Panel</h2>
+<div id="questionNumbers"></div>
+</div>
+
+<div class="content">
+<h1><center>Pt Deen Dayal Upadhyaya Sanatan Dharma Vidyalaya</center></h1>
+<h2><center>MCQ Exam 2026</center></h2>
+<HR height="50%" color="brown">
+<input type="text" id="studentName" placeholder="Enter Name">
+<button onclick="startExam()">Start Exam</button>
+
+<div id="examSection" style="display:none;">
+<div id="timer"></div>
+<div id="questionTimer"></div>
+<form id="quizForm"></form>
+
+<button onclick="prevQuestion()">Previous</button>
+<button onclick="nextQuestion()">Next</button>
+<button onclick="submitQuiz()">Submit</button>
+
+<div id="result"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+let questionBank = JSON.parse(localStorage.getItem("questions")) || [];
+let selectedQuestions = [];
+let currentIndex = 0;
+let userAnswers = {};
+let examTime = 180;
+let questionTime = 20;
+let examTimer;
+let qTimer;
+
+// ---------------- START EXAM ----------------
+function startExam(){
+
+if(!studentName.value){
+alert("Enter your name");
+return;
+}
+
+if(questionBank.length < 1){
+alert("No questions available");
+return;
+}
+
+selectedQuestions = [...questionBank].sort(()=>0.5-Math.random());
+
+document.getElementById("examSection").style.display="block";
+
+createSidebar();
+renderQuestion();
+startExamTimer();
+startQuestionTimer();
+}
+
+// ---------------- SIDEBAR ----------------
+function createSidebar(){
+let container = document.getElementById("questionNumbers");
+container.innerHTML="";
+
+selectedQuestions.forEach((q,index)=>{
+let btn = document.createElement("button");
+btn.innerText = index+1;
+btn.className="notAnswered";
+btn.onclick = ()=> jumpTo(index);
+container.appendChild(btn);
+});
+}
+
+function updateSidebar(){
+let buttons = document.querySelectorAll(".sidebar button");
+buttons.forEach((btn,i)=>{
+if(userAnswers[i]){
+btn.className="answered";
+}else{
+btn.className="notAnswered";
+}
+});
+}
+
+function jumpTo(index){
+currentIndex = index;
+renderQuestion();
+startQuestionTimer();
+}
+
+// ---------------- RENDER QUESTION ----------------
+function renderQuestion(){
+let form = document.getElementById("quizForm");
+form.innerHTML="";
+
+let q = selectedQuestions[currentIndex];
+
+form.innerHTML = `<p>${currentIndex+1}. ${q.question}</p>`;
+
+let shuffled = [...q.options].sort(()=>0.5-Math.random());
+
+shuffled.forEach(opt=>{
+form.innerHTML += `
+<label>
+<input type="radio" name="q" value="${opt}"
+${userAnswers[currentIndex]===opt?"checked":""}>
+${opt}
+</label><br>`;
+});
+}
+
+// ---------------- SAVE ANSWER ----------------
+document.addEventListener("change",function(e){
+if(e.target.type==="radio"){
+userAnswers[currentIndex]=e.target.value;
+updateSidebar();
+}
+});
+
+// ---------------- NAVIGATION ----------------
+function nextQuestion(){
+if(currentIndex < selectedQuestions.length-1){
+currentIndex++;
+renderQuestion();
+startQuestionTimer();
+}
+}
+
+function prevQuestion(){
+if(currentIndex>0){
+currentIndex--;
+renderQuestion();
+startQuestionTimer();
+}
+}
+
+// ---------------- EXAM TIMER ----------------
+function startExamTimer(){
+examTimer=setInterval(()=>{
+document.getElementById("timer").innerText="Exam Time Left: "+examTime+"s";
+examTime--;
+if(examTime<0){
+clearInterval(examTimer);
+submitQuiz();
+}
+},1000);
+}
+
+// ---------------- PER QUESTION TIMER ----------------
+function startQuestionTimer(){
+clearInterval(qTimer);
+let time=questionTime;
+
+qTimer=setInterval(()=>{
+document.getElementById("questionTimer").innerText="Question Time: "+time+"s";
+time--;
+if(time<0){
+clearInterval(qTimer);
+nextQuestion();
+}
+},1000);
+}
+
+// ---------------- SUBMIT ----------------
+function submitQuiz(){
+clearInterval(examTimer);
+clearInterval(qTimer);
+
+let score=0;
+let details=[];
+
+selectedQuestions.forEach((q,i)=>{
+let selected=userAnswers[i]||"Not Answered";
+if(selected===q.answer) score++;
+
+details.push({
+question:q.question,
+selected:selected,
+correct:q.answer
+});
+});
+
+document.getElementById("result").innerHTML=
+`<h3>Score: ${score}/${selectedQuestions.length}</h3>
+<button onclick='downloadPDF(${JSON.stringify(details)},${score})'>
+Download PDF
+</button>`;
+}
+
+// ---------------- PDF ----------------
+async function downloadPDF(details,score){
+const { jsPDF } = window.jspdf;
+const doc=new jsPDF();
+let y=20;
+
+doc.text("Exam Result",20,y); y+=10;
+doc.text("Student: "+studentName.value,20,y); y+=10;
+doc.text("Score: "+score+"/"+selectedQuestions.length,20,y); y+=10;
+doc.text("Date: "+new Date().toLocaleString(),20,y); y+=15;
+
+details.forEach((d,i)=>{
+if(y>270){
+doc.addPage();
+y=20;
+}
+doc.text((i+1)+". "+d.question,10,y); y+=8;
+doc.text("Selected: "+d.selected,15,y); y+=8;
+doc.text("Correct: "+d.correct,15,y); y+=12;
+});
+
+doc.save("Exam_Result.pdf");
+}
+
+</script>
+</body>
+</html>
